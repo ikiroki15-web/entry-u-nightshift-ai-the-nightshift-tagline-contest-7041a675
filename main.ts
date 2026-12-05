@@ -19,7 +19,7 @@
 // 15-word limit, inside the 1-100 character gate, and short enough
 // that the byte-size tie-break works in its favour.
 
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 
 // --- the tagline, built clause by clause -------------------------------
 
@@ -60,17 +60,33 @@ function validate(line: string): void {
   }
 }
 
+// --- output: prefer /output, fall back to a local ./output --------
+// The grader runs the program in a sandbox that provides /output,
+// but a local run (or a sandbox without a writable root) should
+// still produce a checkable entry.txt instead of crashing.
+function resolveOutDir(): string {
+  for (const candidate of ["/output", "./output"]) {
+    try {
+      mkdirSync(candidate, { recursive: true });
+      if (existsSync(candidate)) return candidate;
+    } catch {
+      // Not writable here; try the next candidate.
+    }
+  }
+  throw new Error("no writable output directory (/output or ./output)");
+}
+
 // --- entrypoint ---------------------------------------------------------
 
 function main(): void {
   const tagline = buildTagline();
   validate(tagline);
 
-  const outDir = "/output";
-  mkdirSync(outDir, { recursive: true });
+  const outDir = resolveOutDir();
   writeFileSync(`${outDir}/entry.txt`, tagline, "utf8");
 
-  console.log(`wrote ${tagline.length} chars, ${tagline.split(" ").length} words`);
+  const words = tagline.trim().split(/\s+/).length;
+  console.log(`wrote ${tagline.length} chars, ${words} words to ${outDir}/entry.txt`);
   console.log(tagline);
 }
 
